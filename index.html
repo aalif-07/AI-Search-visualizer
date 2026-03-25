@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Search — Tree Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0e0f13;--surface:#161820;--card:#1c1e27;--border:#2a2d3a;
+  --accent:#6c63ff;--teal:#00d4aa;--amber:#f5a623;--rose:#ff5f7e;
+  --text:#d4d8f0;--muted:#5a5f7a;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;
+     height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* HEADER */
+header{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+       padding:0 16px;height:42px;border-bottom:1px solid var(--border);background:var(--surface)}
+header h1{font-family:'Syne',sans-serif;font-size:13px;font-weight:800;letter-spacing:.06em;color:#fff}
+header h1 span{color:var(--accent)}
+.srv{display:flex;align-items:center;gap:5px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--muted)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--muted);transition:background .3s}
+.dot.ok{background:var(--teal);box-shadow:0 0 5px var(--teal)}
+.dot.err{background:var(--rose);box-shadow:0 0 5px var(--rose)}
+
+/* LAYOUT */
+.layout{flex:1;display:grid;grid-template-columns:188px 1fr 162px;overflow:hidden}
+
+/* PANELS */
+.panel{background:var(--surface);padding:7px 7px;overflow-y:auto;
+       display:flex;flex-direction:column;gap:6px}
+.panel::-webkit-scrollbar{width:3px}
+.panel::-webkit-scrollbar-thumb{background:var(--border)}
+.pl{border-right:1px solid var(--border)}
+.pr{border-left:1px solid var(--border)}
+
+.sec{display:flex;flex-direction:column;gap:3px}
+.slbl{font-family:'IBM Plex Mono',monospace;font-size:8px;font-weight:600;
+      letter-spacing:.15em;text-transform:uppercase;color:var(--muted);
+      padding-bottom:3px;border-bottom:1px solid var(--border)}
+.glbl{font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--accent);opacity:.7;
+      letter-spacing:.08em;margin-top:2px}
+
+/* algo buttons */
+.abtn{display:block;width:100%;background:transparent;border:1px solid var(--border);
+      color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:9px;
+      padding:4px 7px;text-align:left;cursor:pointer;border-radius:4px;margin-bottom:1px;
+      transition:all .15s}
+.abtn:hover{border-color:var(--accent);color:var(--accent);background:rgba(108,99,255,.06)}
+.abtn.on{border-color:var(--accent);background:var(--accent);color:#fff}
+
+/* inputs */
+select,input[type=number],input[type=text]{
+  width:100%;background:var(--card);border:1px solid var(--border);color:var(--text);
+  font-family:'IBM Plex Mono',monospace;font-size:10px;padding:4px 7px;
+  border-radius:5px;outline:none;transition:border .15s}
+select:focus,input:focus{border-color:var(--accent)}
+option{background:var(--card)}
+input[type=range]{-webkit-appearance:none;width:100%;height:2px;
+  background:var(--border);border:none;padding:0;border-radius:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;
+  background:var(--accent);border-radius:50%;cursor:pointer}
+.rrow{display:flex;align-items:center;justify-content:space-between;
+      font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--muted)}
+.rrow span:last-child{color:var(--accent)}
+
+/* buttons */
+.btn{width:100%;font-family:'Syne',sans-serif;font-weight:700;font-size:10px;
+     letter-spacing:.04em;padding:6px;border:none;border-radius:5px;
+     cursor:pointer;transition:all .18s;text-transform:uppercase}
+.brun{background:var(--accent);color:#fff}
+.brun:hover{filter:brightness(1.2)}
+.brun:disabled{background:#2a2d3a;color:var(--muted);cursor:not-allowed;filter:none}
+.bstep{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+.bstep:hover{background:rgba(108,99,255,.1)}
+.brst{background:transparent;border:1px solid var(--rose);color:var(--rose);font-size:9px;padding:5px}
+.brst:hover{background:rgba(255,95,126,.08)}
+.bteal{background:transparent;border:1px solid var(--teal);color:var(--teal);font-size:9px;padding:5px}
+.bteal:hover{background:rgba(0,212,170,.08)}
+.bamb{background:transparent;border:1px solid var(--amber);color:var(--amber);font-size:9px;padding:5px}
+.bamb:hover{background:rgba(245,166,35,.08)}
+.bmut{background:transparent;border:1px solid var(--border);color:var(--muted);font-size:9px;padding:5px}
+.bmut:hover{border-color:var(--text);color:var(--text)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.g3{display:grid;grid-template-columns:1fr 44px 28px;gap:2px}
+.g4{display:grid;grid-template-columns:1fr 1fr 36px 28px;gap:2px}
+
+/* graph tag list */
+.tagbox{max-height:60px;overflow-y:auto;font-family:'IBM Plex Mono',monospace;font-size:8px;
+        color:var(--muted);line-height:1.8;background:var(--card);border:1px solid var(--border);
+        border-radius:5px;padding:4px 6px}
+.tagbox::-webkit-scrollbar{width:2px}
+.tagbox::-webkit-scrollbar-thumb{background:var(--border)}
+.ntag{display:inline-block;margin:1px 1px;background:rgba(108,99,255,.15);
+      border:1px solid rgba(108,99,255,.3);border-radius:3px;padding:0 3px;
+      color:var(--accent);cursor:pointer;font-size:8px}
+.ntag:hover{background:rgba(108,99,255,.3)}
+.etag{color:var(--amber);background:rgba(245,166,35,.1);border-color:rgba(245,166,35,.3)}
+
+/* status pill */
+.pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;
+      border:1px solid;font-family:'IBM Plex Mono',monospace;font-size:8px;
+      letter-spacing:.06em;transition:all .3s}
+.pidle{border-color:var(--muted);color:var(--muted)}
+.pload{border-color:var(--amber);color:var(--amber);animation:blink .6s infinite}
+.prun{border-color:var(--accent);color:var(--accent);animation:blink 1s infinite}
+.pdone{border-color:var(--teal);color:var(--teal)}
+.pfail{border-color:var(--rose);color:var(--rose)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* CENTER */
+.center{display:flex;flex-direction:column;overflow:hidden}
+.ctop{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+      padding:5px 12px;border-bottom:1px solid var(--border);background:var(--surface)}
+.aname{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;color:#fff}
+.cwrap{flex:1;overflow:hidden;position:relative;background:var(--bg)}
+canvas{display:block;cursor:grab}
+canvas:active{cursor:grabbing}
+.legend{position:absolute;top:8px;left:10px;display:flex;flex-direction:column;gap:3px}
+.leg{display:flex;align-items:center;gap:4px;font-family:'IBM Plex Mono',monospace;
+     font-size:8px;color:var(--muted)}
+.ldot{width:8px;height:8px;border-radius:50%;border:1.5px solid;flex-shrink:0}
+.hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
+      font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--muted);
+      pointer-events:none;letter-spacing:.05em}
+
+/* RIGHT */
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.scard{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
+.slabel2{font-family:'IBM Plex Mono',monospace;font-size:7px;color:var(--muted);
+         letter-spacing:.1em;text-transform:uppercase}
+.sval{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;margin-top:0px}
+.sa{color:var(--accent)}.st{color:var(--teal)}.sm{color:var(--amber)}.sr{color:var(--rose)}
+
+.cplx{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:7px 9px}
+.cplx h3{font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--accent);
+          letter-spacing:.1em;margin-bottom:5px}
+.crow{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;
+      font-size:8.5px;padding:2px 0;border-bottom:1px solid rgba(42,45,58,.6)}
+.crow:last-child{border:none}
+.cl{color:var(--muted)}.cv{font-weight:600}
+.cvg{color:var(--teal)}.cvb{color:var(--rose)}.cvm{color:var(--amber)}
+
+.logbox{background:var(--card);border:1px solid var(--border);border-radius:6px;
+        padding:5px 7px;flex:1;min-height:50px;max-height:140px;overflow-y:auto;
+        font-family:'IBM Plex Mono',monospace;font-size:8.5px;line-height:1.65}
+.logbox::-webkit-scrollbar{width:2px}
+.logbox::-webkit-scrollbar-thumb{background:var(--border)}
+.le{color:var(--muted)}.le.info{color:var(--accent)}.le.ok{color:var(--teal)}
+.le.warn{color:var(--rose)}.le.msg{color:var(--amber)}
+
+.hidden{display:none!important}
+
+/* input mode tabs */
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px}
+.tab{background:transparent;border:1px solid var(--border);color:var(--muted);
+     font-family:'IBM Plex Mono',monospace;font-size:8px;padding:4px 3px;
+     text-align:center;cursor:pointer;border-radius:4px;transition:all .15s;letter-spacing:.03em}
+.tab:hover{border-color:var(--accent);color:var(--accent)}
+.tab.on{border-color:var(--accent);background:rgba(108,99,255,.15);color:var(--accent)}
+
+/* PANEL SPACING & WIDTHS - Make spacious */
+.layout {
+  grid-template-columns: 270px 1fr 340px !important;  /* Wider left/right */
+}
+
+.panel {
+  padding: 16px !important;     /* Double padding */
+  gap: 16px !important;         /* More section gaps */
+}
+
+.panel.pl, .panel.pr {
+  padding: 18px !important;     /* Extra for side panels */
+}
+
+/* FONTS - Bigger & more visible everywhere */
+.panel * {
+  font-size: 11px !important;   /* Base boost */
+  line-height: 1.5 !important;
+}
+
+.slbl, .glbl, .slabel2, .tab {
+  font-size: 10px !important;   /* Section labels/tabs */
+  letter-spacing: 0.1em !important;
+}
+
+.abtn, .btn {
+  font-size: 11px !important;   /* Buttons */
+  padding: 8px 10px !important;
+}
+
+input, select {
+  font-size: 11px !important;
+  padding: 8px !important;
+}
+
+.sval {
+  font-size: 22px !important;   /* Stats numbers HUGE & clear */
+}
+
+.logbox, .crow, .ntag {
+  font-size: 10px !important;
+}
+
+.logbox {
+  max-height: 200px !important; /* Taller log */
+  padding: 10px !important;
+}
+
+.scard, .cplx {
+  padding: 12px !important;     /* Card padding */
+}
+
+/* Legend/tree text boost */
+.leg, .hint, .aname {
+  font-size: 10px !important;
+}
+
+/* Responsive */
+@media (min-width: 1600px) {
+  .layout { grid-template-columns: 300px 1fr 380px !important; }
+}
+/* HIGH CONTRAST - Fix camouflage on dark BG */
+.panel {
+  --text-hc: #e8e9ee;      /* Brighter white */
+  --muted-hc: #b8bcc9;     /* Lighter gray */
+  --accent-hc: #a69fff;    /* Brighter blue */
+  --border-hc: #3a3d52;    /* Lighter borders */
+}
+
+/* Override all low-contrast colors */
+color: var(--text-hc) !important;
+.panel [class*="colorvar--muted"],
+.panel .rrow,
+.slbl,
+.glbl,
+.slabel2,
+.le,
+.cl,
+.hint,
+.leg {
+  color: var(--muted-hc) !important;  /* Muted → light gray */
+}
+
+.panel [class*="colorvar--accent"],
+.sa,
+.glbl,
+.rrow span:last-child,
+.ntag {
+  color: var(--accent-hc) !important;  /* Blue → bright blue */
+}
+
+input, select, .abtn, .btn {
+  color: var(--text-hc) !important;
+}
+
+.crow, .logbox {
+  color: var(--text-hc) !important;
+  background: rgba(28, 30, 39, 0.8) !important;  /* Slightly lighter cards */
+}
+
+.panel::-webkit-scrollbar-thumb {
+  background: var(--border-hc) !important;
+}
+
+/* Legend/tree fixes */
+.legend, .aname {
+  color: var(--text-hc) !important;
+}
+
+
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AI SEARCH <span>TREE</span> VISUALIZER</h1>
+  <div class="srv">
+    <div class="dot" id="dot"></div>
+    <span id="stxt">connecting…</span>
+    <span style="margin-left:8px;opacity:.35">· Python Flask · :5000</span>
+  </div>
+</header>
+
+<div class="layout">
+
+<!-- ══════════ LEFT PANEL ══════════ -->
+<div class="panel pl">
+
+  <!-- Algorithms -->
+  <div class="sec">
+    <div class="slbl">Algorithm</div>
+    <div class="glbl">// Uninformed</div>
+    <button class="abtn on"  data-algo="bfs">BFS — Breadth-First</button>
+    <button class="abtn" data-algo="dfs">DFS — Depth-First</button>
+    <button class="abtn" data-algo="dls">DLS — Depth-Limited</button>
+    <button class="abtn" data-algo="iddfs">IDDFS — Iterative Deep.</button>
+    <button class="abtn" data-algo="ucs">UCS — Uniform Cost</button>
+    <div class="glbl">// Informed</div>
+    <button class="abtn" data-algo="greedy">Greedy Best-First</button>
+    <button class="abtn" data-algo="astar">A* Search</button>
+    <button class="abtn" data-algo="hill">Hill Climbing</button>
+    <button class="abtn" data-algo="beam">Beam Search</button>
+  </div>
+
+  <!-- DLS / Beam params -->
+  <div id="dls-sec" class="sec hidden">
+    <div class="slbl">Depth Limit</div>
+    <input type="number" id="dls-d" value="5" min="1" max="20">
+  </div>
+  <div id="beam-sec" class="sec hidden">
+    <div class="slbl">Beam Width</div>
+    <div class="rrow"><span>Width</span><span id="bwlbl">3</span></div>
+    <input type="range" id="beam-w" min="1" max="8" value="3"
+           oninput="document.getElementById('bwlbl').textContent=this.value">
+  </div>
+
+  <!-- Graph input mode tabs -->
+  <div class="sec">
+    <div class="slbl">Graph Input</div>
+    <div class="tabs">
+      <button class="tab on" data-mode="binary">Binary Tree</button>
+      <button class="tab"    data-mode="random">Random Graph</button>
+      <button class="tab"    data-mode="manual">Manual</button>
+    </div>
+  </div>
+
+  <!-- ── BINARY TREE MODE ── -->
+  <div id="mode-binary" class="sec">
+    <div class="rrow"><span>Depth</span></div>
+    <input type="number" id="bt-depth" value="3" min="1" max="6">
+    <div class="rrow" style="margin-top:2px"><span>Branch factor</span></div>
+    <input type="number" id="bt-branch" value="2" min="2" max="4">
+    <div class="rrow" style="margin-top:2px"><span>Goal node</span></div>
+    <input type="text" id="bt-goal" value="" placeholder="auto (deepest leaf)">
+    <button class="btn bteal" id="bt-gen-btn">⚙ Build Binary Tree</button>
+  </div>
+
+  <!-- ── RANDOM GRAPH MODE ── -->
+  <div id="mode-random" class="sec hidden">
+    <div class="rrow"><span>Nodes</span></div>
+    <input type="number" id="rg-nodes" value="10" min="4" max="20">
+    <div class="rrow" style="margin-top:2px"><span>Max edges per node</span></div>
+    <input type="number" id="rg-edges" value="3" min="1" max="5">
+    <button class="btn bteal" id="rg-gen-btn">⚙ Build Random Graph</button>
+  </div>
+
+  <!-- ── MANUAL MODE ── -->
+  <div id="mode-manual" class="sec hidden">
+    <select id="preset-sel">
+      <option value="">── Presets ──</option>
+    </select>
+    <div class="g2">
+      <div class="sec" style="gap:2px">
+        <div class="rrow" style="font-size:9px"><span>Start</span></div>
+        <input type="text" id="start-inp" value="A" maxlength="10">
+      </div>
+      <div class="sec" style="gap:2px">
+        <div class="rrow" style="font-size:9px"><span>Goal</span></div>
+        <input type="text" id="goal-inp" value="H" maxlength="10">
+      </div>
+    </div>
+    <div class="rrow"><span>Add node (label, h)</span></div>
+    <div class="g3">
+      <input type="text"   id="nlbl" placeholder="Label" maxlength="10">
+      <input type="number" id="nh"   placeholder="h=0" min="0" step="0.5">
+      <button class="btn bteal" style="padding:6px 4px;font-size:13px" onclick="addNode()">+</button>
+    </div>
+    <div class="rrow" style="margin-top:2px"><span>Add edge (from → to, cost)</span></div>
+    <div class="g4">
+      <input type="text"   id="efrom" placeholder="From" maxlength="10">
+      <input type="text"   id="eto"   placeholder="To"   maxlength="10">
+      <input type="number" id="ecost" placeholder="c" value="1" min="1" step="0.5">
+      <button class="btn bamb" style="padding:6px 4px;font-size:13px" onclick="addEdge()">+</button>
+    </div>
+    <div class="tagbox" id="tagsbox">No nodes yet.</div>
+    <button class="btn bmut" onclick="clearGraph()">⊘ Clear Graph</button>
+  </div>
+
+  <!-- Speed -->
+  <div class="sec">
+    <div class="slbl">Animation Speed</div>
+    <div class="rrow"><span>Delay</span><span id="splbl">40ms</span></div>
+    <input type="range" id="spd" min="0" max="600" value="40"
+           oninput="animDelay=+this.value;document.getElementById('splbl').textContent=this.value+'ms'">
+  </div>
+
+  <!-- Actions -->
+  <div class="sec" style="gap:5px">
+    <button class="btn brun"  id="run-btn">▶ Run</button>
+    <button class="btn bstep" id="step-btn">▷ Step</button>
+    <div class="g2">
+      <button class="btn brst"  id="reset-btn">↺ Reset</button>
+      <button class="btn bmut"  id="fit-btn">⊡ Fit</button>
+    </div>
+  </div>
+
+</div><!-- /left panel -->
+
+<!-- ══════════ CENTER ══════════ -->
+<div class="center">
+  <div class="ctop">
+    <span class="aname" id="aname">BFS — Breadth-First Search</span>
+    <div class="pill pidle" id="spill">IDLE</div>
+  </div>
+  <div class="cwrap" id="cwrap">
+    <canvas id="c"></canvas>
+    <div class="legend">
+      <div class="leg"><div class="ldot" style="background:#1c1e27;border-color:#3a3d52"></div>Unvisited</div>
+      <div class="leg"><div class="ldot" style="background:#2a2050;border-color:#6c63ff"></div>Frontier</div>
+      <div class="leg"><div class="ldot" style="background:#0d2a22;border-color:#00d4aa"></div>Visited</div>
+      <div class="leg"><div class="ldot" style="background:#2a1f00;border-color:#f5a623"></div>Path</div>
+      <div class="leg"><div class="ldot" style="background:#1a0d20;border-color:#ff5f7e"></div>Goal</div>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+</div>
+
+<!-- ══════════ RIGHT PANEL ══════════ -->
+<div class="panel pr">
+  <div class="sec">
+    <div class="slbl">Live Stats</div>
+    <div class="sgrid">
+      <div class="scard"><div class="slabel2">Expanded</div><div class="sval sa" id="sexp">0</div></div>
+      <div class="scard"><div class="slabel2">Depth</div><div class="sval st" id="sdep">—</div></div>
+      <div class="scard"><div class="slabel2">Cost</div><div class="sval sm" id="scst">—</div></div>
+      <div class="scard"><div class="slabel2">Steps</div><div class="sval sr" id="sstp">0</div></div>
+    </div>
+    <div class="scard">
+      <div class="slabel2">Frontier Size</div>
+      <div class="sval sa" id="sfrt">0</div>
+    </div>
+  </div>
+
+  <div class="cplx">
+    <h3>COMPLEXITY</h3>
+    <div class="crow"><span class="cl">Time</span>  <span class="cv" id="ctime">O(b^d)</span></div>
+    <div class="crow"><span class="cl">Space</span> <span class="cv" id="cspace">O(b^d)</span></div>
+    <div class="crow"><span class="cl">Complete</span><span class="cv" id="ccomp">Yes</span></div>
+    <div class="crow"><span class="cl">Optimal</span><span class="cv" id="copt">Yes*</span></div>
+    <div class="crow"><span class="cl">Heuristic</span><span class="cv" id="cheur">No</span></div>
+  </div>
+
+  <div class="sec">
+    <div class="slbl">Log</div>
+    <div class="logbox" id="logbox"></div>
+  </div>
+
+  <div class="sec">
+    <div class="slbl">Description</div>
+    <p id="adesc" style="font-size:9.5px;color:var(--muted);line-height:1.6">
+      BFS explores nodes level-by-level using a FIFO queue. Guarantees the shortest path in unweighted graphs.
+    </p>
+  </div>
+</div>
+
+</div><!-- /layout -->
+
+<script>
+// ════════════════════════════════════════════════════════════════
+//  METADATA
+// ════════════════════════════════════════════════════════════════
+const META = {
+  bfs:   {name:"BFS — Breadth-First Search",  time:"O(b^d)",        space:"O(b^d)",        comp:"Yes",opt:"Yes*",heur:"No",  desc:"Explores level-by-level via FIFO queue. Guarantees shallowest path in unweighted graphs. Watch nodes appear row by row."},
+  dfs:   {name:"DFS — Depth-First Search",     time:"O(b^m)",        space:"O(bm)",         comp:"No", opt:"No", heur:"No",  desc:"Explores deepest branch first via LIFO stack. Memory-efficient but not optimal. Watch the tree go deep before backtracking."},
+  dls:   {name:"DLS — Depth-Limited Search",   time:"O(b^l)",        space:"O(bl)",         comp:"No", opt:"No", heur:"No",  desc:"DFS with a depth cutoff. Nodes beyond the limit are not expanded. Incomplete if goal is deeper than the limit."},
+  iddfs: {name:"IDDFS — Iterative Deepening",  time:"O(b^d)",        space:"O(bd)",         comp:"Yes",opt:"Yes*",heur:"No", desc:"Runs DLS with limit 0,1,2,… until found. Combines BFS completeness with DFS memory. Watch the tree rebuild each iteration."},
+  ucs:   {name:"UCS — Uniform Cost Search",    time:"O(b^(1+C/ε))", space:"O(b^(1+C/ε))", comp:"Yes",opt:"Yes",heur:"No",  desc:"Expands the node with lowest g(n) path cost. Optimal for weighted graphs. Uses a min-priority queue on cumulative cost."},
+  greedy:{name:"Greedy Best-First Search",     time:"O(b^m)",        space:"O(b^m)",        comp:"No", opt:"No", heur:"Yes", desc:"Expands node with lowest h(n) — closest to goal by heuristic. Fast but not optimal; can miss shorter paths."},
+  astar: {name:"A* Search",                    time:"O(b^d)",        space:"O(b^d)",        comp:"Yes",opt:"Yes",heur:"Yes", desc:"Expands by f(n)=g(n)+h(n). Optimal with admissible heuristic. The gold standard — best of both UCS and Greedy."},
+  hill:  {name:"Hill Climbing",                time:"O(∞)",          space:"O(1)",          comp:"No", opt:"No", heur:"Yes", desc:"Greedily moves to best neighbor by h(n). No memory of past states. Gets stuck at local optima; random restarts used."},
+  beam:  {name:"Beam Search",                  time:"O(b·W·d)",      space:"O(W)",          comp:"No", opt:"No", heur:"Yes", desc:"BFS keeping only top-W nodes per level by h(n). Drastically reduces memory. Trades completeness for efficiency."},
+};
+
+// ════════════════════════════════════════════════════════════════
+//  CANVAS + CAMERA
+// ════════════════════════════════════════════════════════════════
+const canvas = document.getElementById("c");
+const ctx    = canvas.getContext("2d");
+const NR     = 24;   // node radius px
+const LH     = 88;   // level height  (Y gap between depths)  ← VERTICAL axis
+const MINSEP = 60;   // min px separation between sibling centres
+
+let cam = {x:0, y:0, scale:1};
+
+function resizeCanvas(){
+  const w = document.getElementById("cwrap");
+  canvas.width = w.clientWidth; canvas.height = w.clientHeight;
+  redraw();
+}
+window.addEventListener("resize", resizeCanvas);
+
+// Pan / Zoom
+let panning=false, ps={x:0,y:0};
+canvas.addEventListener("mousedown", e=>{panning=true; ps={x:e.clientX-cam.x,y:e.clientY-cam.y};});
+canvas.addEventListener("mousemove", e=>{if(!panning)return; cam.x=e.clientX-ps.x; cam.y=e.clientY-ps.y; redraw();});
+canvas.addEventListener("mouseup",   ()=>panning=false);
+canvas.addEventListener("mouseleave",()=>panning=false);
+canvas.addEventListener("wheel", e=>{
+  e.preventDefault();
+  const f=e.deltaY<0?1.1:0.91;
+  cam.x=e.offsetX-(e.offsetX-cam.x)*f; cam.y=e.offsetY-(e.offsetY-cam.y)*f; cam.scale*=f; redraw();
+},{passive:false});
+
+// ════════════════════════════════════════════════════════════════
+//  TREE LAYOUT  ─  VERTICAL, ROOT AT TOP
+//  Walker / Buchheim algorithm:
+//  1. Post-order DFS assigns preliminary X to leaves as 0,1,2,...
+//  2. Internal nodes centre over children; subtrees shifted right to avoid overlap
+//  3. Pre-order pass adds accumulated modifier to get final X
+//  4. Depth → Y  (depth * LH)
+//  Result: a proper top-down tree with no overlaps.
+// ════════════════════════════════════════════════════════════════
+function computeLayout(nodesArr, edgesArr){
+  if(!nodesArr.length) return {};
+
+  // Build child list from edges (edge.from = parent id, edge.to = child id)
+  const kids = {};          // id → [childId, ...]
+  const hasParent = new Set();
+  for(const e of edgesArr){
+    if(!kids[e.from]) kids[e.from]=[];
+    kids[e.from].push(e.to);
+    hasParent.add(e.to);
+  }
+  const allIds = nodesArr.map(n=>n.id);
+  const rootId = allIds.find(id=>!hasParent.has(id)) ?? allIds[0];
+
+  // Walker data
+  const prelim = {};   // preliminary x (in leaf-index units)
+  const modif  = {};   // modifier propagated to children
+  const depth  = {};   // depth of each node
+  let   leafIdx = 0;   // counter for leaf positions
+
+  // ── Post-order: assign prelim ──
+  function postOrder(id, d){
+    depth[id] = d;
+    modif[id] = 0;
+    const ch = kids[id] || [];
+    if(!ch.length){
+      // Leaf: assign next integer slot
+      prelim[id] = leafIdx++;
+      return;
+    }
+    ch.forEach(c => postOrder(c, d+1));
+    // Centre parent over first and last child preliminary positions
+    const leftX  = prelim[ch[0]];
+    const rightX = prelim[ch[ch.length-1]];
+    prelim[id] = (leftX + rightX) / 2;
+    // Shift each child subtree so they don't overlap
+    // (using apportion / contour logic)
+    shiftSubtrees(id);
+  }
+
+  // ── Contour helpers ──
+  // Returns {depth → minX} (left contour) or {depth → maxX} (right contour)
+  function leftContour(id, baseX){
+    const result = {};
+    function walk(n, accX){
+      const nx = accX + (modif[n]||0);
+      const x  = prelim[n] + nx;    // absolute x in unit space
+      if(!(depth[n] in result) || x < result[depth[n]]) result[depth[n]] = x;
+      (kids[n]||[]).forEach(c => walk(c, nx));
+    }
+    // We pass baseX as accumulator starting mod for root of subtree
+    walk(id, 0);
+    return result;
+  }
+  function rightContour(id){
+    const result = {};
+    function walk(n, accMod){
+      const x = prelim[n] + accMod;
+      if(!(depth[n] in result) || x > result[depth[n]]) result[depth[n]] = x;
+      (kids[n]||[]).forEach(c => walk(c, accMod+(modif[c]||0)));
+    }
+    walk(id, 0);
+    return result;
+  }
+
+  function shiftSubtrees(parentId){
+    const ch = kids[parentId] || [];
+    if(ch.length < 2) return;
+    let shiftAccum = 0;
+    for(let i=1; i<ch.length; i++){
+      // Right contour of left siblings (merged)
+      let mergedRight = {};
+      for(let j=0; j<i; j++){
+        const rc = rightContour(ch[j]);
+        for(const d in rc){
+          if(!(d in mergedRight) || rc[d] > mergedRight[d]) mergedRight[d] = rc[d];
+        }
+      }
+      // Left contour of current child (adjusted by its current prelim offset)
+      const lc = {};
+      function walkLeft(n, accMod){
+        const x = prelim[n] + accMod;
+        if(!(depth[n] in lc) || x < lc[depth[n]]) lc[depth[n]] = x;
+        (kids[n]||[]).forEach(c => walkLeft(c, accMod+(modif[c]||0)));
+      }
+      walkLeft(ch[i], 0);
+      // Compute required shift
+      let shift = 0;
+      for(const d in lc){
+        if(d in mergedRight){
+          const needed = mergedRight[d] - lc[d] + 1; // +1 = min 1 unit apart
+          if(needed > shift) shift = needed;
+        }
+      }
+      if(shift > 0){
+        prelim[ch[i]] += shift;
+        modif[ch[i]]  = (modif[ch[i]]||0) + shift;
+        shiftAccum    += shift;
+      }
+    }
+    // Re-centre parent after shifting children
+    const leftX  = prelim[ch[0]];
+    const rightX = prelim[ch[ch.length-1]];
+    prelim[parentId] = (leftX + rightX) / 2;
+  }
+
+  postOrder(rootId, 0);
+
+  // ── Pre-order: accumulate modifiers to get final X in unit space ──
+  const finalX = {};
+  function preOrder(id, accMod){
+    finalX[id] = prelim[id] + accMod;
+    (kids[id]||[]).forEach(c => preOrder(c, accMod + (modif[c]||0)));
+  }
+  preOrder(rootId, 0);
+
+  // ── Convert unit-space X to pixel X, depth to pixel Y ──
+  const xs   = Object.values(finalX);
+  const minX = Math.min(...xs);
+
+  const pos = {};
+  for(const id of allIds){
+    const fx = finalX[id] ?? 0;
+    const d  = depth[id]  ?? 0;
+    pos[id] = {
+      x: (fx - minX) * MINSEP + NR + 30,   // X: spread horizontally
+      y: d * LH + NR + 40                   // Y: depth goes DOWN
+    };
+  }
+  return pos;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  DRAW
+// ════════════════════════════════════════════════════════════════
+let treeNodes={}, treeEdges=[], nodePos={};
+let steps=[], stepIdx=0, curStep=null;
+let isRunning=false, animDelay=40, animTimer=null;
+let currentAlgo="bfs";
+let graph={nodes:[],edges:[],start:"A",goal:"H"};
+
+function redraw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(!Object.keys(treeNodes).length){
+    ctx.fillStyle="#2a2d3a"; ctx.font="13px 'IBM Plex Mono'";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText("Generate a graph and click ▶ Run",canvas.width/2,canvas.height/2);
+    return;
+  }
+  const vis=new Set(curStep?curStep.visited_ids:[]);
+  const fro=new Set(curStep?curStep.frontier_ids:[]);
+  const pth=new Set(curStep?curStep.path_ids:[]);
+
+  ctx.save();
+  ctx.translate(cam.x,cam.y);
+  ctx.scale(cam.scale,cam.scale);
+
+  // Edges first
+  for(const e of treeEdges){
+    const p1=nodePos[e.from], p2=nodePos[e.to];
+    if(!p1||!p2) continue;
+    drawEdge(p1,p2, pth.has(e.from)&&pth.has(e.to));
+  }
+  // Nodes
+  for(const [id,nd] of Object.entries(treeNodes)){
+    const p=nodePos[id]; if(!p) continue;
+    drawNode(p,nd,{
+      isPath:pth.has(nd.id), isFrontier:fro.has(nd.id),
+      isVisited:vis.has(nd.id),
+      isGoal:nd.label===graph.goal,
+      isStart:!nd.parent_id
+    });
+  }
+  // Pulse ring on current node
+  if(curStep&&curStep.node_id>0&&nodePos[curStep.node_id]){
+    const p=nodePos[curStep.node_id];
+    ctx.beginPath(); ctx.arc(p.x,p.y,NR+7,0,Math.PI*2);
+    ctx.strokeStyle="rgba(108,99,255,0.45)"; ctx.lineWidth=2; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Vertical edge: exits bottom of parent, enters top of child
+function drawEdge(p1,p2,onPath){
+  const x1=p1.x, y1=p1.y+NR;   // bottom of parent
+  const x2=p2.x, y2=p2.y-NR;   // top of child
+  const my=(y1+y2)/2;
+
+  ctx.beginPath();
+  ctx.moveTo(x1,y1);
+  // Smooth S-curve
+  ctx.bezierCurveTo(x1,my, x2,my, x2,y2);
+  ctx.strokeStyle=onPath?"#f5a623":"#2e3248";
+  ctx.lineWidth=onPath?2.5:1.2;
+  ctx.stroke();
+
+  // Arrowhead pointing downward
+  const dx=x2-x1, dy=y2-my;
+  const ang=Math.atan2(dy,dx);
+  const aw=7;
+  ctx.beginPath();
+  ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-aw*Math.cos(ang-0.4),y2-aw*Math.sin(ang-0.4));
+  ctx.lineTo(x2-aw*Math.cos(ang+0.4),y2-aw*Math.sin(ang+0.4));
+  ctx.closePath();
+  ctx.fillStyle=onPath?"#f5a623":"#3a3d52";
+  ctx.fill();
+}
+
+function drawNode(pos,nd,st){
+  const {x,y}=pos;
+  const {isPath,isFrontier,isVisited,isGoal,isStart}=st;
+  let fill="#1c1e27", stroke="#3a3d52", lw=1.5;
+  if(isPath&&isGoal)        {fill="#1a0d20";stroke="#ff5f7e";lw=3;}
+  else if(isPath)            {fill="#2a1f00";stroke="#f5a623";lw=2.5;}
+  else if(isGoal&&isVisited) {fill="#1a0d20";stroke="#ff5f7e";lw=2.5;}
+  else if(isFrontier)        {fill="#2a2050";stroke="#6c63ff";lw=2;}
+  else if(isVisited)         {fill="#0d2a22";stroke="#00d4aa";lw=1.5;}
+  else if(isStart)           {stroke="#6c63ff";lw=1.8;}
+
+  if(isPath||isFrontier){ctx.shadowColor=stroke;ctx.shadowBlur=14;}
+  ctx.beginPath();
+  ctx.arc(x,y,NR,0,Math.PI*2);
+  ctx.fillStyle=fill; ctx.fill();
+  ctx.strokeStyle=stroke; ctx.lineWidth=lw; ctx.stroke();
+  ctx.shadowBlur=0;
+
+  // Label
+  const ll=String(nd.label).length;
+  const fs=ll>5?7:ll>3?8:ll>2?9:11;
+  ctx.fillStyle=isPath?"#f5a623":isVisited?"#00d4aa":isFrontier?"#9a94ff":"#d4d8f0";
+  ctx.font=`600 ${fs}px 'IBM Plex Mono'`;
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(String(nd.label),x,y-(NR>20?4:2));
+
+  // Sub-value
+  let sub="";
+  if(currentAlgo==="astar")                            sub=`f=${nd.f}`;
+  else if(currentAlgo==="ucs")                         sub=`g=${nd.cost}`;
+  else if(["greedy","hill","beam"].includes(currentAlgo)) sub=`h=${nd.h}`;
+  if(sub){ctx.font="400 7px 'IBM Plex Mono'";ctx.fillStyle="#5a5f7a";ctx.fillText(sub,x,y+7);}
+
+  if(nd.depth!==undefined){
+    ctx.font="400 7px 'IBM Plex Mono'";ctx.fillStyle="#3a3d52";ctx.fillText(`d${nd.depth}`,x,y+16);
+  }
+}
+
+function fitTree(){
+  const pts=Object.values(nodePos);
+  if(!pts.length) return;
+  const xs=pts.map(p=>p.x), ys=pts.map(p=>p.y);
+  const minX=Math.min(...xs)-NR-30, maxX=Math.max(...xs)+NR+30;
+  const minY=Math.min(...ys)-NR-30, maxY=Math.max(...ys)+NR+30;
+  const tw=maxX-minX, th=maxY-minY;
+  cam.scale=Math.min(canvas.width/tw, canvas.height/th, 1.8)*0.9;
+  cam.x=(canvas.width  - tw*cam.scale)/2 - minX*cam.scale;
+  cam.y=(canvas.height - th*cam.scale)/2 - minY*cam.scale;
+  redraw();
+}
+
+// ════════════════════════════════════════════════════════════════
+//  CLIENT-SIDE GRAPH GENERATORS
+//  (so the tree appears immediately without needing the backend)
+// ════════════════════════════════════════════════════════════════
+
+// ── Binary Tree Generator ──
+// Creates a complete or partial tree of given depth and branch factor.
+// Node labels: 1 (root), 2,3 (level 1), 4,5,6,7 (level 2), etc.
+// Heuristics: estimated distance to deepest-right leaf decreasing toward goal.
+function buildBinaryTree(depth, branching){
+  const nodes=[], edges=[];
+  let id=1;
+  const goalDepth=depth;
+  // BFS-order construction
+  let queue=[{id:1, d:0, parentId:null}];
+  while(queue.length){
+    const {id:nid, d, parentId}=queue.shift();
+    // h = rough distance to goal (rightmost leaf at max depth)
+    const maxId=Math.pow(branching,depth+1)-1;
+    const h=Math.max(0, Math.round((maxId-nid)/(maxId||1)*10));
+    nodes.push({id:String(nid), h});
+    if(parentId!==null) edges.push({from:String(parentId),to:String(nid),cost:1,directed:true});
+    if(d<depth){
+      for(let b=0;b<branching;b++){
+        const childId=nid*branching - (branching-2) + b;
+        // Simple formula: for branching=2: left=2n, right=2n+1
+        const cid = branching===2 ? nid*2+b : (nid-1)*branching + b + 2;
+        queue.push({id:cid, d:d+1, parentId:nid});
+      }
+    }
+    id++;
+  }
+  // Goal = rightmost deepest leaf
+  const lastLevel=nodes.filter(n=>{
+    const childExists=edges.some(e=>e.from===n.id);
+    return !childExists;
+  });
+  const goal=lastLevel[lastLevel.length-1]?.id ?? nodes[nodes.length-1]?.id;
+  nodes.find(n=>n.id===goal&&(n.h=0));
+
+  // Override goal if user specified one
+  const userGoal=document.getElementById("bt-goal").value.trim();
+  const finalGoal = userGoal && nodes.find(n=>n.id===userGoal) ? userGoal : goal;
+
+  return {nodes, edges, start:"1", goal:finalGoal};
+}
+
+// ── Random Graph Generator ──
+// Generates a DAG (directed acyclic graph) with random edges.
+// Guaranteed to have a path from node 0 → last node.
+function buildRandomGraph(n, maxEdgesPerNode){
+  const labels=[];
+  for(let i=0;i<n;i++) labels.push(String.fromCharCode(65+i)); // A,B,C,...
+  const goalLbl=labels[n-1];
+
+  // Assign heuristics: decreasing from start to goal
+  const nodes=labels.map((l,i)=>({id:l, h:Math.max(0,(n-1-i)+Math.floor(Math.random()*3)-1)}));
+  nodes[n-1].h=0; // goal h=0
+
+  const edges=[];
+  const seen=new Set();
+
+  // Guarantee at least one path: chain A→B→…→Z
+  for(let i=0;i<n-1;i++){
+    edges.push({from:labels[i],to:labels[i+1],cost:Math.floor(Math.random()*4)+1,directed:true});
+    seen.add(labels[i]+"→"+labels[i+1]);
+  }
+  // Add random extra edges (only forward: i→j where j>i+1)
+  for(let i=0;i<n;i++){
+    const extra=Math.floor(Math.random()*maxEdgesPerNode);
+    for(let e=0;e<extra;e++){
+      if(i>=n-2) break;
+      const j=i+2+Math.floor(Math.random()*(n-i-2));
+      if(j>=n) break;
+      const key=labels[i]+"→"+labels[j];
+      if(!seen.has(key)){
+        seen.add(key);
+        edges.push({from:labels[i],to:labels[j],cost:Math.floor(Math.random()*5)+1,directed:true});
+      }
+    }
+  }
+  return {nodes, edges, start:labels[0], goal:goalLbl};
+}
+
+// ════════════════════════════════════════════════════════════════
+//  API
+// ════════════════════════════════════════════════════════════════
+const BASE="http://localhost:5000";
+
+async function ping(){
+  try{const r=await fetch(BASE+"/",{method:"HEAD",signal:AbortSignal.timeout(2000)});setServer(r.ok);}
+  catch{setServer(false);}
+}
+function setServer(ok){
+  document.getElementById("dot").className="dot "+(ok?"ok":"err");
+  document.getElementById("stxt").textContent=ok?"backend connected":"backend offline";
+}
+
+async function loadPresets(){
+  try{
+    const r=await fetch(BASE+"/api/presets");
+    const d=await r.json();
+    const sel=document.getElementById("preset-sel");
+    for(const [k,v] of Object.entries(d)){
+      const o=document.createElement("option");
+      o.value=k; o.textContent=v.name; sel.appendChild(o);
+    }
+  }catch{log("warn","[WARN] Presets unavailable — backend offline?");}
+}
+
+async function loadPreset(key){
+  if(!key) return;
+  try{
+    const r=await fetch(BASE+"/api/preset/"+key);
+    const d=await r.json();
+    if(d.error){log("warn","[ERR] "+d.error);return;}
+    applyGraph({nodes:d.nodes,edges:d.edges,start:d.start,goal:d.goal});
+    log("info","[PRESET] "+d.name);
+  }catch(e){log("warn","[ERR] "+e.message);}
+}
+
+async function callRun(){
+  if(isRunning) return;
+  graph.start=document.getElementById("start-inp").value.trim()||graph.start;
+  graph.goal =document.getElementById("goal-inp").value.trim()||graph.goal;
+  if(!graph.nodes.length){log("warn","[ERR] No graph. Generate one first.");return;}
+  if(!graph.start||!graph.goal){log("warn","[ERR] Set Start and Goal.");return;}
+
+  resetVis();
+  setStatus("pload","LOADING…");
+  log("info",`[→] ${META[currentAlgo].name}`);
+
+  const payload={
+    algorithm:currentAlgo, nodes:graph.nodes, edges:graph.edges,
+    start:graph.start, goal:graph.goal,
+    dls_limit:parseInt(document.getElementById("dls-d").value)||5,
+    beam_width:parseInt(document.getElementById("beam-w").value)||3,
+  };
+
+  try{
+    const r=await fetch(BASE+"/api/run",{method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+    const d=await r.json();
+    if(d.error){log("warn","[ERR] "+d.error);setStatus("pfail","ERROR");return;}
+
+    treeNodes={};
+    d.tree_nodes.forEach(n=>treeNodes[n.id]=n);
+    treeEdges=d.tree_edges; steps=d.steps; stepIdx=0; curStep=null;
+    document.getElementById("sstp").textContent=d.steps.length;
+    log("info",`[✓] ${d.steps.length} frames · ${d.meta.nodes_created} nodes · ${d.meta.server_time}s`);
+
+    // Compute VERTICAL layout
+    nodePos=computeLayout(d.tree_nodes,d.tree_edges);
+    fitTree();
+    isRunning=true; setStatus("prun","RUNNING"); updateUI(); playAnim();
+  }catch(e){
+    log("warn","[ERR] "+e.message);
+    log("warn","[TIP] Start backend: python app.py");
+    setStatus("pfail","OFFLINE");
+  }
+}
+
+async function callStep(){
+  if(!steps.length){
+    await callRun();
+    if(animTimer) clearTimeout(animTimer);
+    isRunning=false; setStatus("prun","STEPPING"); updateUI(); return;
+  }
+  if(isRunning){clearTimeout(animTimer);isRunning=false;setStatus("prun","STEPPING");updateUI();return;}
+  doStep();
+}
+
+function doStep(){
+  if(stepIdx>=steps.length) return;
+  applyStep(steps[stepIdx++]);
+}
+
+function applyStep(s){
+  curStep=s;
+  document.getElementById("sexp").textContent=s.visited_ids?.length??0;
+  document.getElementById("sfrt").textContent=s.frontier_ids?.length??0;
+  redraw();
+  if(s.action==="solution"){
+    setStatus("pdone","FOUND ✓");
+    const gn=s.path_ids?.length?treeNodes[s.path_ids[s.path_ids.length-1]]:null;
+    document.getElementById("sdep").textContent=gn?.depth??"—";
+    document.getElementById("scst").textContent=gn?.cost??"—";
+    log("ok",s.message);
+  }else if(s.action==="fail"){setStatus("pfail","NO PATH");log("warn",s.message);}
+  else if(s.message) log("msg",s.message);
+}
+
+function playAnim(){
+  if(!isRunning) return;
+  if(stepIdx>=steps.length){isRunning=false;updateUI();return;}
+  doStep();
+  animTimer=setTimeout(playAnim,animDelay);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  GRAPH HELPERS
+// ════════════════════════════════════════════════════════════════
+function applyGraph(g){
+  graph=g;
+  document.getElementById("start-inp").value=g.start;
+  document.getElementById("goal-inp").value =g.goal;
+  updateTags(); resetVis();
+}
+
+function updateTags(){
+  const box=document.getElementById("tagsbox");
+  if(!graph.nodes.length){box.textContent="No nodes yet.";return;}
+  box.innerHTML="";
+  graph.nodes.forEach(n=>{
+    const t=document.createElement("span");
+    t.className="ntag"; t.textContent=`${n.id}(h=${n.h})`; t.title="Click to remove";
+    t.onclick=()=>removeNode(n.id); box.appendChild(t);
+  });
+  if(graph.edges.length){
+    box.appendChild(document.createElement("br"));
+    graph.edges.forEach((e,i)=>{
+      const t=document.createElement("span");
+      t.className="ntag etag"; t.textContent=`${e.from}→${e.to}(${e.cost})`;
+      t.onclick=()=>{graph.edges.splice(i,1);updateTags();}; box.appendChild(t);
+    });
+  }
+}
+
+function addNode(){
+  const lbl=document.getElementById("nlbl").value.trim();
+  const h=parseFloat(document.getElementById("nh").value);
+  if(!lbl){log("warn","[EDITOR] Enter a label.");return;}
+  if(graph.nodes.find(n=>n.id===lbl)){log("warn",`[EDITOR] '${lbl}' exists.`);return;}
+  graph.nodes.push({id:lbl, h:isNaN(h)?0:h});
+  document.getElementById("nlbl").value=""; document.getElementById("nh").value="";
+  updateTags(); log("info",`[NODE+] '${lbl}' h=${isNaN(h)?0:h}`);
+}
+
+function addEdge(){
+  const from=document.getElementById("efrom").value.trim();
+  const to  =document.getElementById("eto").value.trim();
+  const cost=parseFloat(document.getElementById("ecost").value);
+  if(!from||!to){log("warn","[EDITOR] Enter from and to.");return;}
+  if(!graph.nodes.find(n=>n.id===from)){graph.nodes.push({id:from,h:0});log("info",`[NODE+] Auto '${from}'`);}
+  if(!graph.nodes.find(n=>n.id===to))  {graph.nodes.push({id:to,  h:0});log("info",`[NODE+] Auto '${to}'`);}
+  graph.edges.push({from,to,cost:isNaN(cost)?1:cost,directed:true});
+  document.getElementById("efrom").value=""; document.getElementById("eto").value="";
+  document.getElementById("ecost").value="1";
+  updateTags(); log("info",`[EDGE+] ${from}→${to} cost=${isNaN(cost)?1:cost}`);
+}
+
+function removeNode(id){
+  graph.nodes=graph.nodes.filter(n=>n.id!==id);
+  graph.edges=graph.edges.filter(e=>e.from!==id&&e.to!==id);
+  updateTags(); log("info",`[NODE-] '${id}'`);
+}
+
+function clearGraph(){
+  graph={nodes:[],edges:[],start:"A",goal:"H"};
+  document.getElementById("start-inp").value="A";
+  document.getElementById("goal-inp").value="H";
+  updateTags(); resetVis(); log("info","[CLEAR]");
+}
+
+// ════════════════════════════════════════════════════════════════
+//  UI HELPERS
+// ════════════════════════════════════════════════════════════════
+function resetVis(){
+  if(animTimer) clearTimeout(animTimer);
+  isRunning=false; steps=[]; stepIdx=0; curStep=null;
+  treeNodes={}; treeEdges={}; nodePos={};
+  document.getElementById("sexp").textContent="0";
+  document.getElementById("sdep").textContent="—";
+  document.getElementById("scst").textContent="—";
+  document.getElementById("sstp").textContent="0";
+  document.getElementById("sfrt").textContent="0";
+  setStatus("pidle","IDLE"); updateUI(); redraw();
+}
+
+function setStatus(cls,txt){
+  const el=document.getElementById("spill");
+  el.className="pill "+cls; el.textContent=txt;
+}
+function updateUI(){
+  document.getElementById("run-btn").disabled=isRunning;
+}
+function updateAlgoPanel(a){
+  const m=META[a];
+  document.getElementById("aname").textContent=m.name;
+  document.getElementById("adesc").textContent=m.desc;
+  document.getElementById("ctime").textContent=m.time;
+  document.getElementById("cspace").textContent=m.space;
+  const cc=document.getElementById("ccomp");
+  cc.textContent=m.comp; cc.className="cv "+(m.comp==="Yes"?"cvg":"cvb");
+  const co=document.getElementById("copt");
+  co.textContent=m.opt; co.className="cv "+(m.opt.startsWith("Yes")?"cvg":"cvb");
+  const ch=document.getElementById("cheur");
+  ch.textContent=m.heur; ch.className="cv "+(m.heur==="Yes"?"cvg":"cvm");
+  document.getElementById("dls-sec").classList.toggle("hidden",a!=="dls");
+  document.getElementById("beam-sec").classList.toggle("hidden",a!=="beam");
+}
+function log(type,msg){
+  const box=document.getElementById("logbox");
+  const d=document.createElement("div");
+  d.className="le "+type; d.textContent=msg;
+  box.appendChild(d); box.scrollTop=box.scrollHeight;
+  while(box.children.length>100) box.removeChild(box.firstChild);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  EVENT WIRING
+// ════════════════════════════════════════════════════════════════
+
+// Algo buttons
+document.querySelectorAll(".abtn").forEach(b=>{
+  b.addEventListener("click",()=>{
+    if(isRunning) return;
+    document.querySelectorAll(".abtn").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    currentAlgo=b.dataset.algo;
+    updateAlgoPanel(currentAlgo); resetVis();
+    log("info","[SEL] "+META[currentAlgo].name);
+  });
+});
+
+// Input mode tabs
+let inputMode="binary";
+document.querySelectorAll(".tab").forEach(t=>{
+  t.addEventListener("click",()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+    t.classList.add("on");
+    inputMode=t.dataset.mode;
+    ["binary","random","manual"].forEach(m=>
+      document.getElementById("mode-"+m).classList.toggle("hidden",m!==inputMode)
+    );
+  });
+});
+
+// Binary tree generate
+document.getElementById("bt-gen-btn").addEventListener("click",()=>{
+  const depth  =Math.min(6, Math.max(1,parseInt(document.getElementById("bt-depth").value)||3));
+  const branch =Math.min(4, Math.max(2,parseInt(document.getElementById("bt-branch").value)||2));
+  const g=buildBinaryTree(depth,branch);
+  applyGraph(g);
+  log("info",`[BINARY] depth=${depth} branch=${branch} → ${g.nodes.length} nodes, goal=${g.goal}`);
+});
+
+// Random graph generate
+document.getElementById("rg-gen-btn").addEventListener("click",()=>{
+  const n=Math.min(20, Math.max(4,parseInt(document.getElementById("rg-nodes").value)||10));
+  const e=Math.min(5,  Math.max(1,parseInt(document.getElementById("rg-edges").value)||3));
+  const g=buildRandomGraph(n,e);
+  applyGraph(g);
+  log("info",`[RANDOM] ${n} nodes, max ${e} extra edges/node → goal=${g.goal}`);
+});
+
+// Preset
+document.getElementById("preset-sel").addEventListener("change",e=>loadPreset(e.target.value));
+
+// Actions
+document.getElementById("run-btn").addEventListener("click",callRun);
+document.getElementById("step-btn").addEventListener("click",callStep);
+document.getElementById("reset-btn").addEventListener("click",()=>{resetVis();log("info","[RESET]");});
+document.getElementById("fit-btn").addEventListener("click",fitTree);
+
+// Enter key shortcuts
+document.getElementById("nlbl").addEventListener("keydown", e=>e.key==="Enter"&&addNode());
+document.getElementById("nh").addEventListener("keydown",   e=>e.key==="Enter"&&addNode());
+document.getElementById("eto").addEventListener("keydown",  e=>e.key==="Enter"&&addEdge());
+document.getElementById("ecost").addEventListener("keydown",e=>e.key==="Enter"&&addEdge());
+
+// ════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════
+resizeCanvas();
+updateAlgoPanel("bfs");
+ping(); setInterval(ping,5000);
+loadPresets();
+// Auto-generate a default binary tree so the screen isn't empty
+const defaultTree=buildBinaryTree(3,2);
+applyGraph(defaultTree);
+log("info","[INIT] Default: binary tree depth=3, branch=2");
+log("info","[TIP]  Click ▶ Run to start. Backend: python app.py");
+</script>
+</body>
+</html>
